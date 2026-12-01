@@ -28,7 +28,11 @@ def pick(title: str) -> bool:
 async def run():
     from telethon import TelegramClient
     api_id, api_hash = tg._credentials()
-    client = TelegramClient(str(tg.SESSION_PATH), api_id, api_hash)
+    # 동기화가 같은 세션 파일을 열고 있으면 database is locked 로 멈춘다 → 임시 사본으로 연다
+    import shutil, tempfile
+    tmp = Path(tempfile.mkdtemp()) / "simbang_allow"
+    shutil.copy2(str(tg.SESSION_PATH) + ".session", str(tmp) + ".session")
+    client = TelegramClient(str(tmp), api_id, api_hash)
     await client.start()
     ids, used, skipped = set(), [], []
     try:
