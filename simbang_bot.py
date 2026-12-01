@@ -4,6 +4,8 @@
 - /start 또는 아무 메시지 -> [심방 신청하기] 버튼
 - 버튼을 누르면 텔레그램 안에서 신청 폼이 팝업으로 열림 (Telegram Mini App)
 - 폼 제출 시 웹과 동일한 Firebase(visitationRequests)에 저장 -> 내무부 대시보드 실시간 반영
+- 2026-12-01: 성도만 쓴다. 허용 명단(교회 텔레그램 방 인원, simbang_allow.py 가 매일 만든다)에
+  없는 사람에게는 아무 대답도 하지 않는다. 1:1 대화만 받는다(단톡방에선 침묵).
 """
 
 import os
@@ -16,6 +18,36 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppI
 from telegram.ext import Application, CommandHandler, MessageHandler, ContextTypes, filters
 
 BOT_TOKEN = os.environ.get("BOT_TOKEN", "")
+# 허용 명단: 한 줄에 텔레그램 사용자 번호 하나. 공개 저장소에 올리지 않는다(개인정보) — 비밀 폴더에 둔다
+ALLOW_FILE = os.environ.get("ALLOW_FILE", r"C:\Users\USER\simbang_secret\allowed_ids.txt")
+_allow = {"ids": set(), "mtime": None}
+
+
+def _allowed(uid) -> bool:
+    """명단에 있나. 파일이 바뀌면 다시 읽는다. 파일이 없거나 비면 아무도 안 받는다(잠금 쪽으로)."""
+    try:
+        mt = os.path.getmtime(ALLOW_FILE)
+        if mt != _allow["mtime"]:
+            with open(ALLOW_FILE, encoding="utf-8") as f:
+                ids = {int(x) for x in (l.strip() for l in f) if x.isdigit()}
+            if ids:
+                _allow["ids"], _allow["mtime"] = ids, mt
+                print(f"allow list loaded: {len(ids)}", flush=True)
+    except OSError as e:
+        if _allow["mtime"] is None:
+            print(f"allow list missing: {e}", flush=True)
+    return uid in _allow["ids"]
+
+
+def _gate(update: Update) -> bool:
+    """1:1 대화이고 명단에 있는 사람이면 True. 아니면 조용히 무시(기록만 남긴다)."""
+    u, c = update.effective_user, update.effective_chat
+    if not u or not c or c.type != "private":
+        return False
+    if _allowed(u.id):
+        return True
+    print(f"ignored: not in allow list (user {u.id})", flush=True)
+    return False
 WEBAPP_URL = "https://soanqn144000-tech.github.io/gangdong-simbang/"
 
 
@@ -59,10 +91,14 @@ def _kb():
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _gate(update):
+        return
     await update.message.reply_text(WELCOME, reply_markup=_kb())
 
 
 async def any_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not _gate(update):
+        return
     await update.message.reply_text(
         "아래 버튼을 눌러 심방 신청서를 열어 주세요.", reply_markup=_kb()
     )
