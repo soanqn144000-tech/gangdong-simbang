@@ -23,13 +23,14 @@ header .actions{display:flex;gap:8px}
 .btn-gold:hover{background:#a3772f}
 .btn-ghost{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.3)}
 .btn-ghost:hover{background:rgba(255,255,255,.24)}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:26px 0}
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin:26px 0}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
 .stat .label{font-size:12.5px;color:var(--muted);font-weight:600;margin-bottom:4px}
 .stat .num{font-size:30px;font-weight:800;letter-spacing:-.02em}
 .stat.health .num{color:var(--danger)}
 .stat.wait .num{color:var(--deep)}
 .stat.done .num{color:var(--ok)}
+.stat.cancel .num{color:#8a94a0}
 .filters{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
 .filters select,.filters input{border:1.5px solid var(--line);border-radius:8px;padding:9px 12px;font-size:13.5px;font-family:inherit;background:#fff;color:var(--ink)}
 .filters input{flex:1;min-width:160px}
@@ -58,6 +59,15 @@ td select.status{border:1.5px solid var(--line);border-radius:7px;padding:6px 8p
 td select.status.s2{border-color:#b8cde0;color:var(--deep)}
 td select.status.s3{border-color:#cfa94f;color:#7a5c17}
 td select.status.s4{border-color:#9cc4aa;color:var(--ok)}
+td select.status.s5{border-color:#c9ced4;color:#8a94a0}
+tbody tr.done-row td{background:#f3f7f4}
+tbody tr.done-row .name{color:#4d6a57}
+tbody tr.cancel-row td{background:#f4f4f5;color:#9aa1a9}
+tbody tr.cancel-row .name{text-decoration:line-through;color:#9aa1a9}
+.rank.mark{width:auto;padding:0 10px;border-radius:15px;font-size:12px}
+.rank.mark.ok{background:var(--ok)}
+.rank.mark.cancel{background:#a7aeb6}
+tr.sep td{background:#eef1ee!important;color:#54606e;font-size:12px;font-weight:700;padding:8px 12px;cursor:default}
 td input.memo{width:150px;border:1.5px solid transparent;border-radius:7px;padding:6px 8px;font-size:12.5px;font-family:inherit;background:#f6f4ef}
 td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
 .del{background:none;border:none;color:#c2b8a8;cursor:pointer;font-size:16px;padding:4px}
@@ -142,6 +152,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
     <div class="stat health"><div class="label">건강 우선 대상</div><div class="num" id="stHealth">0</div></div>
     <div class="stat wait"><div class="label">매칭 대기</div><div class="num" id="stWait">0</div></div>
     <div class="stat done"><div class="label">심방 완료</div><div class="num" id="stDone">0</div></div>
+    <div class="stat cancel"><div class="label">심방 취소</div><div class="num" id="stCancel">0</div></div>
   </div>
 
   <div class="filters">
@@ -170,7 +181,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
     </select>
     <select id="fStatus" onchange="render()">
       <option value="">상태 전체</option>
-      <option>신청접수</option><option>검토중</option><option>매칭완료</option><option>심방완료</option>
+      <option>신청접수</option><option>검토중</option><option>매칭완료</option><option>심방완료</option><option>심방취소</option>
     </select>
     <input type="text" id="fSearch" placeholder="이름 검색" oninput="render()">
     <span class="count-note" id="countNote"></span>
@@ -213,7 +224,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
         <div>
           <label>처리 상태</label>
           <select id="mStatus">
-            <option>신청접수</option><option>검토중</option><option>매칭완료</option><option>심방완료</option>
+            <option>신청접수</option><option>검토중</option><option>매칭완료</option><option>심방완료</option><option>심방취소</option>
           </select>
         </div>
         <div>
@@ -245,8 +256,10 @@ const firebaseConfig = {
 };
 
 const ROLE_RANK = { '중진':0, '교역자':1, '임지역장':2, '교관':3, '팀장':4, '구역장':5 };
-const STATUS_CLASS = { '신청접수':'', '검토중':'s2', '매칭완료':'s3', '심방완료':'s4' };
-const STATUSES = ['신청접수','검토중','매칭완료','심방완료'];
+const STATUS_CLASS = { '신청접수':'', '검토중':'s2', '매칭완료':'s3', '심방완료':'s4', '심방취소':'s5' };
+const STATUSES = ['신청접수','검토중','매칭완료','심방완료','심방취소'];
+/* 2026-12-05: 완료·취소는 순위에서 빼고 맨 아래로 (진행 중 → 완료 → 취소) */
+function stage(d){ return d.status==='심방완료' ? 1 : d.status==='심방취소' ? 2 : 0; }
 
 function hasHealth(d){
   const h = (d.health||'').trim();
@@ -259,6 +272,9 @@ const $ = id => document.getElementById(id);
 
 function sortEntries(entries){
   return entries.sort((a,b)=>{
+    const g = stage(a[1]) - stage(b[1]);
+    if (g !== 0) return g;
+    if (stage(a[1]) > 0) return (b[1].createdAt||0) - (a[1].createdAt||0);
     const h = (hasHealth(a[1])?0:1) - (hasHealth(b[1])?0:1);
     if (h !== 0) return h;
     const r = (ROLE_RANK[a[1].role]??9) - (ROLE_RANK[b[1].role]??9);
@@ -288,9 +304,13 @@ function render(){
   $('stHealth').textContent = all.filter(function(p){return hasHealth(p[1]);}).length;
   $('stWait').textContent   = all.filter(function(p){return p[1].status==='신청접수'||p[1].status==='검토중';}).length;
   $('stDone').textContent   = all.filter(function(p){return p[1].status==='심방완료';}).length;
+  $('stCancel').textContent = all.filter(function(p){return p[1].status==='심방취소';}).length;
 
   const rows = [];
-  all.forEach(function(pair, i){
+  let n = 0;
+  all.forEach(function(pair){
+    if (stage(pair[1]) === 0) n++;
+    const rk = stage(pair[1]) === 0 ? n : 0;
     const key=pair[0], d=pair[1];
     if (fDept && d.dept!==fDept) return;
     if (fRole && d.role!==fRole) return;
@@ -298,19 +318,24 @@ function render(){
     if (fHealth==='미기재' && hasHealth(d)) return;
     if (fStatus && d.status!==fStatus) return;
     if (q && !(d.name||'').includes(q)) return;
-    rows.push([key, d, i+1]);
+    rows.push([key, d, rk]);
   });
 
   $('countNote').textContent = rows.length + '건 표시 / 전체 ' + all.length + '건';
   $('emptyMsg').style.display = rows.length ? 'none' : 'block';
 
+  let lastStage = 0;
   $('tbody').innerHTML = rows.map(function(row){
     const key=row[0], d=row[1], rank=row[2];
+    const st = stage(d);
+    let sep = '';
+    if (st !== lastStage) { lastStage = st; sep = '<tr class="sep"><td colspan="9">' + (st===1?'심방 완료':'심방 취소') + '</td></tr>'; }
     const isHealth = hasHealth(d);
     const roleTop = d.role==='중진'||d.role==='교역자';
-    let h = '';
-    h += '<tr class="' + (isHealth?'health-row':'') + '" onclick="rowClick(event,\'' + key + '\')">';
-    h += '<td><span class="rank">' + rank + '</span></td>';
+    let h = sep;
+    const cls = st===1 ? 'done-row' : st===2 ? 'cancel-row' : (isHealth?'health-row':'');
+    h += '<tr class="' + cls + '" onclick="rowClick(event,\'' + key + '\')">';
+    h += '<td>' + (st===1 ? '<span class="rank mark ok">완료</span>' : st===2 ? '<span class="rank mark cancel">취소</span>' : '<span class="rank">' + rank + '</span>') + '</td>';
     h += '<td><div class="name">' + esc(d.name) + '</div><div class="sub">' + esc(d.phone) + '</div></td>';
     h += '<td>' + esc(d.dept) + '<div class="sub">' + esc(d.unit) + '</div></td>';
     h += '<td><span class="badge b-role ' + (roleTop?'top':'') + '">' + esc(d.role) + '</span></td>';
@@ -407,9 +432,11 @@ function downloadCSV(){
   const all = sortEntries(Object.entries(requests));
   const head = ['우선순위','성명','연락처','부서','세부소속','직책','건강상태','신청사유','희망시기','신청일','상태','심방예정일','메모'];
   const lines = [head.join(',')];
-  all.forEach(function(pair,i){
+  let n = 0;
+  all.forEach(function(pair){
     const d=pair[1];
-    const row = [i+1,d.name,d.phone,d.dept,d.unit,d.role,hasHealth(d)?d.health:'',d.reason,d.wishDate,fmtDate(d.createdAt),d.status,d.scheduledDate||'',d.memo]
+    const rk = stage(d)===0 ? ++n : (d.status||'');
+    const row = [rk,d.name,d.phone,d.dept,d.unit,d.role,hasHealth(d)?d.health:'',d.reason,d.wishDate,fmtDate(d.createdAt),d.status,d.scheduledDate||'',d.memo]
       .map(function(v){return '"' + String(v==null?'':v).replace(/"/g,'""') + '"';});
     lines.push(row.join(','));
   });
