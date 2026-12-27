@@ -334,7 +334,7 @@ function render(){
     const roleTop = d.role==='중진'||d.role==='교역자';
     let h = sep;
     const cls = st===1 ? 'done-row' : st===2 ? 'cancel-row' : (isHealth?'health-row':'');
-    h += '<tr class="' + cls + '" onclick="rowClick(event,\'' + key + '\')">';
+    h += '<tr class="' + cls + '" data-key="' + esc(key) + '">';
     h += '<td>' + (st===1 ? '<span class="rank mark ok">완료</span>' : st===2 ? '<span class="rank mark cancel">취소</span>' : '<span class="rank">' + rank + '</span>') + '</td>';
     h += '<td><div class="name">' + esc(d.name) + '</div><div class="sub">' + esc(d.phone) + '</div></td>';
     h += '<td>' + esc(d.dept) + '<div class="sub">' + esc(d.unit) + '</div></td>';
@@ -351,15 +351,15 @@ function render(){
     h += '</td>';
     h += '<td style="white-space:nowrap">' + fmtDate(d.createdAt) + '</td>';
     h += '<td>';
-    h += '<select class="status ' + (STATUS_CLASS[d.status]||'') + '" onchange="updateStatus(\'' + key + '\',this.value)">';
+    h += '<select class="status ' + (STATUS_CLASS[d.status]||'') + '" data-field="status">';
     h += STATUSES.map(function(s){return '<option ' + (s===d.status?'selected':'') + '>' + s + '</option>';}).join('');
     h += '</select>';
     h += '<div class="status-print">상태: ' + esc(d.status) + '</div>';
     if (d.scheduledDate) h += '<div class="sub" style="margin-top:5px;font-weight:700;color:var(--deep)">예정: ' + esc(d.scheduledDate) + '</div>';
-    h += '<div style="margin-top:6px"><input class="memo" value="' + esc(d.memo) + '" placeholder="내무부 메모" onchange="updateMemo(\'' + key + '\',this.value)"></div>';
+    h += '<div style="margin-top:6px"><input class="memo" value="' + esc(d.memo) + '" placeholder="내무부 메모" data-field="memo"></div>';
     if (d.memo) h += '<div class="memo-print">메모: ' + esc(d.memo) + '</div>';
     h += '</td>';
-    h += '<td><button class="del" title="삭제" onclick="removeReq(\'' + key + '\',\'' + esc(d.name) + '\')">x</button></td>';
+    h += '<td><button class="del" title="삭제" data-act="del">x</button></td>';
     h += '</tr>';
     return h;
   }).join('');
@@ -380,6 +380,20 @@ function removeReq(key,name){
   if (db) db.ref('visitationRequests/'+key).remove();
   render();
 }
+
+/* 신청자가 적은 글이 코드로 실행되지 않도록 클릭·변경은 여기서만 받는다 */
+$('tbody').addEventListener('click', function(e){
+  const tr = e.target.closest('tr[data-key]'); if (!tr) return;
+  const key = tr.dataset.key;
+  if (e.target.closest('[data-act=del]')) return removeReq(key, (requests[key]||{}).name);
+  rowClick(e, key);
+});
+$('tbody').addEventListener('change', function(e){
+  const tr = e.target.closest('tr[data-key]'), f = e.target.dataset.field;
+  if (!tr || !requests[tr.dataset.key]) return;
+  if (f === 'status') updateStatus(tr.dataset.key, e.target.value);
+  if (f === 'memo') updateMemo(tr.dataset.key, e.target.value);
+});
 
 let currentKey = null;
 
