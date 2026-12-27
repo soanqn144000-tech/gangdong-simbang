@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>담임강사님 심방 신청 · 강동교회</title>
+<title>심방 신청 창구 · 강동교회</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pretendard/1.3.9/static/pretendard.min.css">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
@@ -52,6 +52,13 @@ button.submit:disabled{background:#9db0c2;cursor:not-allowed}
 .done h2{font-size:20px;margin-bottom:10px}
 .done p{font-size:14px;color:var(--muted)}
 .err{display:none;background:#fbeeec;border:1px solid #e6c3be;color:var(--danger);border-radius:9px;padding:12px 14px;font-size:13.5px;margin-bottom:16px}
+.targets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.targets .grp{grid-column:1/-1;font-size:12.5px;font-weight:700;color:var(--muted);margin-top:6px}
+.targets label{display:flex;align-items:center;gap:9px;border:1.5px solid var(--line);border-radius:9px;padding:13px 12px;font-size:15px;font-weight:600;cursor:pointer;background:#fff}
+.targets label:has(input:checked){border-color:var(--deep);background:#eef3f8;color:var(--deep)}
+.targets input{accent-color:var(--deep);width:17px;height:17px;flex:none}
+.targets label.off{background:#f3f2ee;color:#a9b0b8;cursor:not-allowed}
+.targets small{font-weight:400;color:var(--muted)}
 footer{text-align:center;font-size:12px;color:var(--muted);margin-top:28px}
 </style>
 </head>
@@ -66,7 +73,7 @@ if (window.Telegram && Telegram.WebApp) {
 <header>
   <div class="wrap">
     <div class="eyebrow">GANGDONG CHURCH</div>
-    <h1>담임강사님 심방 신청</h1>
+    <h1>심방 신청 창구</h1>
     <p>구역장 이상 사명자 대상 · 내무부 주관</p>
   </div>
 </header>
@@ -74,10 +81,10 @@ if (window.Telegram && Telegram.WebApp) {
 <div class="wrap">
 
   <div class="notice">
-    신청해 주신 내용은 <strong>내무부에서 취합</strong>하여 우선순위에 따라 담임강사님 심방 일정을 조율해 드립니다.
+    신청해 주신 내용은 <strong>내무부에서 취합</strong>하여 우선순위에 따라 심방 일정을 조율해 드립니다.
     건강상 심방이 필요하신 분은 건강 상태 항목에 간단히 기재해 주세요.
     <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
-      <strong>심방은 매주 화요일 오후 2시에 진행됩니다.</strong> (2026년 12월 1일부터)
+      <strong>담임강사님 심방은 매주 화요일 오후 2시에 진행됩니다.</strong><br>다른 분의 심방은 신청 후 날짜를 조율합니다.
     </div>
   </div>
 
@@ -132,6 +139,12 @@ if (window.Telegram && Telegram.WebApp) {
     </div>
 
     <div class="field">
+      <label class="top">심방 받을 분 <span class="req">*</span></label>
+      <div class="targets" id="targets"></div>
+      <div class="hint" id="targetHint"></div>
+    </div>
+
+    <div class="field">
       <label class="top">건강 상태 <span style="font-weight:400;color:var(--muted)">(지병이 있는 경우만 기재)</span></label>
       <textarea id="health" style="min-height:72px" placeholder="지속적인 치료나 관리가 필요한 경우에만 간단히 적어 주세요."></textarea>
       <div class="hint">기재해 주신 내용은 심방 우선순위 결정에 활용되며, 내무부에서만 확인합니다. 해당 사항이 없으면 비워 두세요.</div>
@@ -139,13 +152,14 @@ if (window.Telegram && Telegram.WebApp) {
 
     <div class="field">
       <label class="top">심방 요청 사유 <span class="req">*</span></label>
-      <textarea id="reason" placeholder="담임강사님 심방을 요청하시는 사유를 적어 주세요" required></textarea>
+      <textarea id="reason" placeholder="심방을 요청하시는 사유를 적어 주세요" required></textarea>
     </div>
 
     <div class="field">
-      <label class="top">희망 날짜 <span style="font-weight:400;color:var(--muted)">(매주 화요일 오후 2시)</span></label>
+      <label class="top">희망 날짜 <span style="font-weight:400;color:var(--muted)" id="wishNote"></span></label>
       <select id="wishDate"></select>
-      <div class="hint">원하시는 화요일을 골라 주세요. 신청이 많으면 우선순위에 따라 다른 화요일로 조율될 수 있습니다.</div>
+      <input type="text" id="wishFree" style="display:none" placeholder="예: 1월 둘째 주 평일 저녁">
+      <div class="hint" id="wishHint"></div>
     </div>
 
     <button type="submit" class="submit" id="btnSubmit">심방 신청하기</button>
@@ -157,7 +171,7 @@ if (window.Telegram && Telegram.WebApp) {
     <p>내무부에서 내용을 확인한 후<br>우선순위에 따라 심방 일정을 안내드리겠습니다.</p>
   </div>
 
-  <footer>강동교회 내무부 · 담임강사 심방 신청</footer>
+  <footer>강동교회 내무부 · 심방 신청 창구</footer>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -173,6 +187,59 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
 const $ = id => document.getElementById(id);
+
+/* 심방 받을 분. depts 가 없으면 누구나, 있으면 그 부서 소속만 신청할 수 있다 (2026-12-27)
+   청년회는 회장 자리를 청년총무가 대리하고, 장년총무는 공석이라 목록에 없다 */
+const TARGETS = [
+  { id:'담임강사님' },
+  { id:'교회총무님' },
+  { id:'내무부장' },
+  { id:'자문회장', depts:['자문회'] },
+  { id:'장년회장', depts:['장년회'] },
+  { id:'부녀회장', depts:['부녀회'] },
+  { id:'청년총무', depts:['청년회'], note:'회장 대리' },
+  { id:'자문회 총무', depts:['자문회'] },
+  { id:'부녀회 총무', depts:['부녀회'] },
+];
+
+const chosen = () => (document.querySelector('input[name=target]:checked') || {}).value || '';
+
+// 모두 보여주되, 회장·총무는 소속 부서가 맞을 때만 눌린다
+function fillTargets(){
+  const dept = $('dept').value, keep = chosen(), box = $('targets');
+  box.textContent = '';
+  const group = (title, list) => {
+    if (!list.length) return;
+    const g = document.createElement('div'); g.className = 'grp'; g.textContent = title; box.appendChild(g);
+    list.forEach(t => {
+      const l = document.createElement('label'), r = document.createElement('input');
+      r.type = 'radio'; r.name = 'target'; r.value = t.id; 
+      const ok = !t.depts || t.depts.includes(dept);
+      r.disabled = !ok; r.checked = ok && t.id === keep; l.className = ok ? '' : 'off';
+      r.addEventListener('change', syncWish);
+      l.append(r, t.id);
+      if (t.note) { const m = document.createElement('small'); m.textContent = t.note; l.append(m); }
+      box.appendChild(l);
+    });
+  };
+  group('누구나 신청', TARGETS.filter(t => !t.depts));
+  group('부서장 (자기 부서만)', TARGETS.filter(t => t.depts && !t.id.endsWith(' 총무')));
+  group('부서 총무 (자기 부서만)', TARGETS.filter(t => t.id.endsWith(' 총무')));
+  $('targetHint').textContent = dept ? '' : '부서장·부서 총무는 위에서 소속 부서를 고르시면 선택할 수 있습니다.';
+  syncWish();
+}
+
+// 화요일 오후 2시는 담임강사님 심방만. 다른 분은 희망 시기를 글로 적는다
+function syncWish(){
+  const t = chosen(), free = t !== '' && t !== '담임강사님';
+  $('wishDate').style.display = free ? 'none' : '';
+  $('wishFree').style.display = free ? '' : 'none';
+  $('wishNote').textContent = free ? '' : '(매주 화요일 오후 2시)';
+  $('wishHint').textContent = free ? '원하시는 때를 적어 주세요. 확인 후 날짜를 조율해 드립니다.'
+    : '원하시는 화요일을 골라 주세요. 신청이 많으면 우선순위에 따라 다른 화요일로 조율될 수 있습니다.';
+}
+$('dept').addEventListener('change', fillTargets);
+fillTargets();
 
 // 희망 날짜: 2026-12-01 부터 매주 화요일만 (오늘 이후 8주)
 (function fillTuesdays(){
@@ -203,7 +270,16 @@ $('applyForm').addEventListener('submit', async (e) => {
     return;
   }
 
+  const target = chosen(), rule = TARGETS.find(t => t.id === target);
+  if (!rule || (rule.depts && !rule.depts.includes($('dept').value))) {
+    errBox.textContent = '심방 받을 분을 선택해 주세요.';
+    errBox.style.display = 'block';
+    errBox.scrollIntoView({behavior:'smooth', block:'center'});
+    return;
+  }
+
   const data = {
+    target: target,
     name: $('name').value.trim(),
     phone: $('phone').value.trim(),
     dept: $('dept').value,
@@ -211,7 +287,7 @@ $('applyForm').addEventListener('submit', async (e) => {
     role: roleVal,
     health: $('health').value.trim(),
     reason: $('reason').value.trim(),
-    wishDate: $('wishDate').value.trim(),
+    wishDate: (target === '담임강사님' ? $('wishDate') : $('wishFree')).value.trim(),
     status: '신청접수',
     memo: '',
     createdAt: Date.now()

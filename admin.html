@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>담임강사 심방 관리 · 강동교회 내무부</title>
+<title>심방 신청 관리 · 강동교회 내무부</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pretendard/1.3.9/static/pretendard.min.css">
 <style>
 :root{
@@ -124,7 +124,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
 <div id="gate" style="position:fixed;inset:0;background:#f4f1ea;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px">
   <div style="background:#fff;border-radius:14px;padding:32px 28px;max-width:360px;width:100%;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.08)">
     <div style="font-size:11px;letter-spacing:.3em;color:#8a7a4a;font-weight:600;margin-bottom:8px">GANGDONG CHURCH · 내무부</div>
-    <h2 style="font-size:20px;margin-bottom:10px;color:#223f5a">담임강사 심방 신청 관리</h2>
+    <h2 style="font-size:20px;margin-bottom:10px;color:#223f5a">심방 신청 관리</h2>
     <p id="gateMsg" style="font-size:14px;color:#555;line-height:1.6;margin-bottom:20px">개인정보가 있는 화면이라<br>허락된 구글 계정으로만 열립니다.</p>
     <button id="gateBtn" onclick="gateLogin()" style="background:#223f5a;color:#fff;border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:600;cursor:pointer;width:100%">구글 계정으로 로그인</button>
     <button id="gateOut" onclick="firebase.auth().signOut()" style="display:none;margin-top:10px;background:none;border:0;color:#888;font-size:13px;cursor:pointer;text-decoration:underline">다른 계정으로 로그인</button>
@@ -136,7 +136,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
   <div class="wrap">
     <div>
       <div class="eyebrow">GANGDONG CHURCH · 내무부</div>
-      <h1>담임강사 심방 신청 관리</h1>
+      <h1>심방 신청 관리</h1>
     </div>
     <div class="actions">
       <button class="btn btn-ghost" onclick="downloadCSV()">CSV 다운로드</button>
@@ -156,6 +156,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
   </div>
 
   <div class="filters">
+    <select id="fTarget" onchange="render()"><option value="">심방 받을 분 전체</option></select>
     <select id="fDept" onchange="render()">
       <option value="">부서 전체</option>
       <optgroup label="네 생물">
@@ -191,7 +192,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
     <table>
       <thead>
         <tr>
-          <th>순위</th><th>성명 / 연락처</th><th>소속</th><th>직책</th>
+          <th>순위</th><th>심방 받을 분</th><th>성명 / 연락처</th><th>소속</th><th>직책</th>
           <th>건강상태</th><th>신청 사유 / 희망시기</th><th>신청일</th>
           <th>상태 / 메모</th><th></th>
         </tr>
@@ -211,6 +212,7 @@ td input.memo:focus{outline:none;border-color:var(--deep);background:#fff}
     </div>
     <div class="modal-body">
       <dl class="dl">
+        <dt>심방 받을 분</dt><dd id="mTarget" style="font-weight:700"></dd>
         <dt>연락처</dt><dd id="mPhone"></dd>
         <dt>소속</dt><dd id="mDept"></dd>
         <dt>직책</dt><dd id="mRole"></dd>
@@ -255,6 +257,11 @@ const firebaseConfig = {
   projectId: "gangdong-simbang",
 };
 
+const TARGETS = ['담임강사님','교회총무님','내무부장','자문회장','장년회장','부녀회장','청년총무','자문회 총무','부녀회 총무'];
+/* 2026-12-27 창구를 합치기 전 신청에는 target 이 없다 — 모두 담임강사님 신청이었다 */
+function targetOf(d){ return d.target || '담임강사님'; }
+function targetRank(d){ const i = TARGETS.indexOf(targetOf(d)); return i < 0 ? 99 : i; }
+
 const ROLE_RANK = { '중진':0, '교역자':1, '임지역장':2, '교관':3, '팀장':4, '구역장':5 };
 const STATUS_CLASS = { '신청접수':'', '검토중':'s2', '매칭완료':'s3', '심방완료':'s4', '심방취소':'s5' };
 const STATUSES = ['신청접수','검토중','매칭완료','심방완료','심방취소'];
@@ -275,6 +282,8 @@ function sortEntries(entries){
     const g = stage(a[1]) - stage(b[1]);
     if (g !== 0) return g;
     if (stage(a[1]) > 0) return (b[1].createdAt||0) - (a[1].createdAt||0);
+    const t = targetRank(a[1]) - targetRank(b[1]);
+    if (t !== 0) return t;
     const h = (hasHealth(a[1])?0:1) - (hasHealth(b[1])?0:1);
     if (h !== 0) return h;
     const r = (ROLE_RANK[a[1].role]??9) - (ROLE_RANK[b[1].role]??9);
@@ -293,12 +302,15 @@ function esc(s){
   return String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+TARGETS.forEach(function(t){ $('fTarget').add(new Option(t, t)); });
+
 function render(){
+  const fTarget=$('fTarget').value;
   const fDept=$('fDept').value, fRole=$('fRole').value,
         fHealth=$('fHealth').value, fStatus=$('fStatus').value,
         q=$('fSearch').value.trim();
 
-  const all = sortEntries(Object.entries(requests));
+  const all = sortEntries(Object.entries(requests)).filter(function(p){ return !fTarget || targetOf(p[1])===fTarget; });
 
   $('stTotal').textContent  = all.length;
   $('stHealth').textContent = all.filter(function(p){return hasHealth(p[1]);}).length;
@@ -307,10 +319,10 @@ function render(){
   $('stCancel').textContent = all.filter(function(p){return p[1].status==='심방취소';}).length;
 
   const rows = [];
-  let n = 0;
+  const n = {};   // 순위는 심방 받을 분마다 따로 1번부터
   all.forEach(function(pair){
-    if (stage(pair[1]) === 0) n++;
-    const rk = stage(pair[1]) === 0 ? n : 0;
+    const tg = targetOf(pair[1]);
+    const rk = stage(pair[1]) === 0 ? (n[tg] = (n[tg]||0) + 1) : 0;
     const key=pair[0], d=pair[1];
     if (fDept && d.dept!==fDept) return;
     if (fRole && d.role!==fRole) return;
@@ -329,13 +341,14 @@ function render(){
     const key=row[0], d=row[1], rank=row[2];
     const st = stage(d);
     let sep = '';
-    if (st !== lastStage) { lastStage = st; sep = '<tr class="sep"><td colspan="9">' + (st===1?'심방 완료':'심방 취소') + '</td></tr>'; }
+    if (st !== lastStage) { lastStage = st; sep = '<tr class="sep"><td colspan="10">' + (st===1?'심방 완료':'심방 취소') + '</td></tr>'; }
     const isHealth = hasHealth(d);
     const roleTop = d.role==='중진'||d.role==='교역자';
     let h = sep;
     const cls = st===1 ? 'done-row' : st===2 ? 'cancel-row' : (isHealth?'health-row':'');
     h += '<tr class="' + cls + '" data-key="' + esc(key) + '">';
     h += '<td>' + (st===1 ? '<span class="rank mark ok">완료</span>' : st===2 ? '<span class="rank mark cancel">취소</span>' : '<span class="rank">' + rank + '</span>') + '</td>';
+    h += '<td style="white-space:nowrap;font-weight:700">' + esc(targetOf(d)) + '</td>';
     h += '<td><div class="name">' + esc(d.name) + '</div><div class="sub">' + esc(d.phone) + '</div></td>';
     h += '<td>' + esc(d.dept) + '<div class="sub">' + esc(d.unit) + '</div></td>';
     h += '<td><span class="badge b-role ' + (roleTop?'top':'') + '">' + esc(d.role) + '</span></td>';
@@ -407,6 +420,7 @@ function openDetail(key){
   if (!d) return;
   currentKey = key;
   $('mName').textContent  = d.name + ' 님 신청 상세';
+  $('mTarget').textContent = targetOf(d);
   $('mPhone').textContent = d.phone || '-';
   $('mDept').textContent  = [d.dept, d.unit].filter(Boolean).join(' / ') || '-';
   $('mRole').textContent  = d.role || '-';
@@ -444,13 +458,13 @@ document.getElementById('overlay').addEventListener('click', function(e){ if (e.
 
 function downloadCSV(){
   const all = sortEntries(Object.entries(requests));
-  const head = ['우선순위','성명','연락처','부서','세부소속','직책','건강상태','신청사유','희망시기','신청일','상태','심방예정일','메모'];
+  const head = ['우선순위','심방 받을 분','성명','연락처','부서','세부소속','직책','건강상태','신청사유','희망시기','신청일','상태','심방예정일','메모'];
   const lines = [head.join(',')];
-  let n = 0;
+  const n = {};
   all.forEach(function(pair){
     const d=pair[1];
-    const rk = stage(d)===0 ? ++n : (d.status||'');
-    const row = [rk,d.name,d.phone,d.dept,d.unit,d.role,hasHealth(d)?d.health:'',d.reason,d.wishDate,fmtDate(d.createdAt),d.status,d.scheduledDate||'',d.memo]
+    const rk = stage(d)===0 ? (n[targetOf(d)] = (n[targetOf(d)]||0) + 1) : (d.status||'');
+    const row = [rk,targetOf(d),d.name,d.phone,d.dept,d.unit,d.role,hasHealth(d)?d.health:'',d.reason,d.wishDate,fmtDate(d.createdAt),d.status,d.scheduledDate||'',d.memo]
       .map(function(v){return '"' + String(v==null?'':v).replace(/"/g,'""') + '"';});
     lines.push(row.join(','));
   });
