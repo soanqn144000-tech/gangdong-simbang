@@ -231,12 +231,13 @@ function fillTargets(){
 
 // 화요일 오후 2시는 담임강사님 심방만. 다른 분은 희망 시기를 글로 적는다
 function syncWish(){
-  const t = chosen(), free = t !== '' && t !== '담임강사님';
-  $('wishDate').style.display = free ? 'none' : '';
+  const t = chosen(), pastor = t === '담임강사님', free = t !== '' && !pastor;
+  $('wishDate').style.display = pastor ? '' : 'none';
   $('wishFree').style.display = free ? '' : 'none';
-  $('wishNote').textContent = free ? '' : '(매주 화요일 오후 2시)';
-  $('wishHint').textContent = free ? '원하시는 때를 적어 주세요. 확인 후 날짜를 조율해 드립니다.'
-    : '원하시는 화요일을 골라 주세요. 신청이 많으면 우선순위에 따라 다른 화요일로 조율될 수 있습니다.';
+  $('wishNote').textContent = pastor ? '(매주 화요일 오후 2시)' : free ? '(시간 미정 · 신청 후 조율)' : '';
+  $('wishHint').textContent = pastor ? '원하시는 화요일을 골라 주세요. 신청이 많으면 우선순위에 따라 다른 화요일로 조율될 수 있습니다.'
+    : free ? '정해진 요일이 없습니다. 원하시는 때를 적어 주시면 확인 후 날짜를 조율해 드립니다.'
+    : '위에서 심방 받을 분을 먼저 골라 주세요.';
 }
 $('dept').addEventListener('change', fillTargets);
 fillTargets();
