@@ -299,6 +299,11 @@ $('applyForm').addEventListener('submit', async (e) => {
 
   try {
     await db.ref('visitationRequests').push(data);
+    // 내무부에 새 신청 알림. 건강·사유·연락처는 보내지 않는다. 실패해도 접수는 이미 끝났다
+    try {
+      fetch('https://visit-note-8ef75d7d.netlify.app/notify', { method:'POST', mode:'no-cors', keepalive:true,
+        body: JSON.stringify({ target:data.target, dept:data.dept, name:data.name, role:data.role }) }).catch(() => {});
+    } catch(e) {}
     $('applyForm').style.display = 'none';
     $('doneBox').style.display = 'block';
     window.scrollTo({top:0, behavior:'smooth'});
